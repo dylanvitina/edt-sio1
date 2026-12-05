@@ -1,0 +1,351 @@
+{
+ "events": [
+  {
+   "date": "2026-12-07",
+   "end": "09:50",
+   "extra": "",
+   "room": "A13",
+   "start": "08:55",
+   "subject": "Pilotage",
+   "teacher": "RAMEL",
+   "uid": "48289ea2cf60af02cbc7fefe9760a7a5@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-07",
+   "end": "12:00",
+   "extra": "",
+   "room": "A13",
+   "start": "10:10",
+   "subject": "Bloc 1",
+   "teacher": "PERNELLE",
+   "uid": "c62a22afea1c4664b9cd46027633103f@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-07",
+   "end": "15:05",
+   "extra": "",
+   "room": "A13",
+   "start": "13:15",
+   "subject": "Anglais",
+   "teacher": "ZHANG",
+   "uid": "86f5001ce9a3e8b352d3b075b44676ab@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-07",
+   "end": "17:15",
+   "extra": "",
+   "room": "A13",
+   "start": "15:25",
+   "subject": "Maths info / Maths",
+   "teacher": "NOROY",
+   "uid": "00ab8661818ab351ec30090255607eb0@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-08",
+   "end": "12:00",
+   "extra": "",
+   "room": "A13",
+   "start": "08:00",
+   "subject": "Atelier Pro",
+   "teacher": "CAVIN",
+   "uid": "4577e92ecc56bfa5b12a807098180796@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-08",
+   "end": "16:20",
+   "extra": "",
+   "room": "A13",
+   "start": "13:15",
+   "subject": "CEJM",
+   "teacher": "BONNET",
+   "uid": "5f881d5142be9e4053ad63033c6a8951@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-09",
+   "end": "12:00",
+   "extra": "",
+   "room": "A13",
+   "start": "08:55",
+   "subject": "Bloc 3",
+   "teacher": "BOSSIER",
+   "uid": "72a2f3b1b8e9b78eb314b40423f20687@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-09",
+   "end": "15:05",
+   "extra": "",
+   "room": "A13",
+   "start": "13:15",
+   "subject": "Maths info / Maths",
+   "teacher": "NOROY",
+   "uid": "c2f7e6aad4e4adb9e427268baa54b8b2@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-09",
+   "end": "17:15",
+   "extra": "",
+   "room": "A13",
+   "start": "15:25",
+   "subject": "Bloc 1",
+   "teacher": "BOSSIER",
+   "uid": "2ac0bd9bfd6ecd99768698d32f78b60a@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-10",
+   "end": "09:50",
+   "extra": "FED1",
+   "room": "H03",
+   "start": "08:00",
+   "subject": "CGE",
+   "teacher": "MOREAUX",
+   "uid": "3ea4eee89b081d35ca54b9862f6293d1@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-10",
+   "end": "12:00",
+   "extra": "",
+   "room": "A13",
+   "start": "10:10",
+   "subject": "Bloc 3",
+   "teacher": "BOSSIER",
+   "uid": "76cdd48f19468202d00a3eb36c3e5169@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-10",
+   "end": "15:05",
+   "extra": "",
+   "room": "A13",
+   "start": "13:15",
+   "subject": "Anglais",
+   "teacher": "ZHANG",
+   "uid": "914f97de4778ebcbeec17ef26d1ed449@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-10",
+   "end": "17:15",
+   "extra": "FED1",
+   "room": "H03",
+   "start": "15:25",
+   "subject": "CGE",
+   "teacher": "MOREAUX",
+   "uid": "77895187bfa50aa3e4d26138e6caeee7@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-11",
+   "end": "12:00",
+   "extra": "",
+   "room": "A13",
+   "start": "08:00",
+   "subject": "Bloc 1",
+   "teacher": "BLETRIX",
+   "uid": "7302e6e205f92c8f8390fb0ac15c2e1b@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-11",
+   "end": "15:05",
+   "extra": "",
+   "room": "A13",
+   "start": "13:15",
+   "subject": "Bloc 1",
+   "teacher": "BLETRIX",
+   "uid": "85a2be268c272d7ab7ff32afbb772b14@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-11",
+   "end": "17:15",
+   "extra": "<SIO1>SLAM",
+   "room": "A13",
+   "start": "15:25",
+   "subject": "Bloc 2",
+   "teacher": "BLETRIX",
+   "uid": "1a9b0e7926b99aed91c4482f78a41148@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-14",
+   "end": "08:55",
+   "extra": "",
+   "room": "",
+   "start": "08:00",
+   "subject": "Pilotage",
+   "teacher": "RAMEL",
+   "uid": "2d1cbfe9c0d1c871b6a1fe72d5440092@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-14",
+   "end": "12:00",
+   "extra": "",
+   "room": "",
+   "start": "08:55",
+   "subject": "Bloc 3",
+   "teacher": "BOSSIER",
+   "uid": "0b28109fc9e6f6a5a2746a6c5184593e@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-14",
+   "end": "15:05",
+   "extra": "",
+   "room": "",
+   "start": "13:15",
+   "subject": "Bloc 1",
+   "teacher": "PERNELLE",
+   "uid": "4690a5d1e4ce798e8f83cd6cf79ddc75@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-15",
+   "end": "12:00",
+   "extra": "",
+   "room": "",
+   "start": "08:00",
+   "subject": "Atelier Pro",
+   "teacher": "CAVIN",
+   "uid": "32bd58d27c7ab98b57ef6b88c4390b3b@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-15",
+   "end": "15:05",
+   "extra": "FED1",
+   "room": "",
+   "start": "13:15",
+   "subject": "CGE",
+   "teacher": "MOREAUX",
+   "uid": "d68e20a69910ee9840ed789b060ef444@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-15",
+   "end": "17:15",
+   "extra": "",
+   "room": "",
+   "start": "15:25",
+   "subject": "Bloc 1",
+   "teacher": "BOSSIER",
+   "uid": "ae22172a4b6342e7334f409cff59c565@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-16",
+   "end": "09:50",
+   "extra": "",
+   "room": "",
+   "start": "08:00",
+   "subject": "CEJM appliquée",
+   "teacher": "GENTELET",
+   "uid": "f60e1815613fab4df9a6b9b98a213595@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-16",
+   "end": "12:00",
+   "extra": "",
+   "room": "",
+   "start": "10:10",
+   "subject": "CEJM",
+   "teacher": "BONNET",
+   "uid": "68a0e6d309cf95ee1d9ff2ea738f9831@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-16",
+   "end": "17:15",
+   "extra": "FED1",
+   "room": "A13",
+   "start": "13:15",
+   "subject": "DS",
+   "teacher": "BOSSIER",
+   "uid": "92746053cf3d64f835d40a578b6c162c@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-17",
+   "end": "09:50",
+   "extra": "",
+   "room": "",
+   "start": "08:55",
+   "subject": "Atelier Remédiation",
+   "teacher": "MOREAUX",
+   "uid": "10c52345be90817980d20fd4c70fcc08@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-17",
+   "end": "12:00",
+   "extra": "",
+   "room": "",
+   "start": "10:10",
+   "subject": "Anglais",
+   "teacher": "ZHANG",
+   "uid": "e3ad7ee3c6e8d7b8c6795f5d32c18728@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-17",
+   "end": "16:20",
+   "extra": "",
+   "room": "",
+   "start": "13:15",
+   "subject": "CEJM",
+   "teacher": "GENTELET",
+   "uid": "777b281661583ff572f4914e0c897243@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-18",
+   "end": "12:00",
+   "extra": "",
+   "room": "",
+   "start": "08:00",
+   "subject": "Bloc 1",
+   "teacher": "BLETRIX",
+   "uid": "1df48e37ceb6552d198f11701f4a49b9@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-18",
+   "end": "15:05",
+   "extra": "",
+   "room": "",
+   "start": "13:15",
+   "subject": "Bloc 1",
+   "teacher": "BLETRIX",
+   "uid": "b31dbff9ccffba4a3edc7a49fb1fb694@edt-sio1",
+   "updated": "20261205T095444Z"
+  },
+  {
+   "date": "2026-12-18",
+   "end": "17:15",
+   "extra": "",
+   "room": "",
+   "start": "15:25",
+   "subject": "Bloc 1",
+   "teacher": "BLETRIX",
+   "uid": "3d7fbedc0b27270b94d1eaac9f2ffcc1@edt-sio1",
+   "updated": "20261205T095444Z"
+  }
+ ],
+ "image_hashes": {
+  "D0000000063S0000000002000": "9c71c5e2b16f7c8fa774c1df1f771e36c21a60839f631c67f8bb81c370974272",
+  "D0000000063S0000000004000": "dda4c7309f16ab8157c23d579cb87c795bfbbf06124ffa458d994fe93a089f9b",
+  "D0000000063S0000000008000": "9e266317dffb9d3f8c84b046340b8de50b40b9956d159c0c8786fd44a1733e5a"
+ },
+ "version": 1
+}
