@@ -1,0 +1,6 @@
+playwright>=1.45
+opencv-python-headless>=4.9
+numpy>=1.26
+Pillow>=10.0
+pytesseract>=0.3.10
+tzdata
