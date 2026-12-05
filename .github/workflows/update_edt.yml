@@ -2,8 +2,7 @@ name: Mise à jour de l'emploi du temps
 
 on:
   schedule:
-    - cron: "0 18 * * 5"   # vendredi 18h00 UTC
-    - cron: "0 10 * * 6"   # samedi 10h00 UTC
+    - cron: "0 3 */3 * *" 
   workflow_dispatch:
     inputs:
       force:
