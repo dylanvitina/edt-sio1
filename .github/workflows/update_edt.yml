@@ -1,0 +1,70 @@
+name: Mise à jour de l'emploi du temps
+
+on:
+  schedule:
+    - cron: "0 18 * * 5"   # vendredi 18h00 UTC
+    - cron: "0 10 * * 6"   # samedi 10h00 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Ré-analyser toutes les semaines, même si l'image n'a pas changé"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-edt
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer Tesseract (OCR français)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-fra
+
+      - name: Installer les dépendances Python
+        run: pip install -r requirements.txt
+
+      - name: Installer Chromium pour Playwright
+        run: playwright install chromium --with-deps
+
+      - name: Générer edt.ics
+        env:
+          FORCE: ${{ inputs.force && '1' || '0' }}
+        run: python scraper.py
+
+      - name: Publier les images et diagnostics (aide au réglage)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: edt-debug
+          path: debug/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Commit et push s'il y a des changements
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add edt.ics data/events.json
+          if git diff --cached --quiet; then
+            echo "Aucun changement dans l'emploi du temps."
+          else
+            git commit -m "chore(edt): mise à jour de l'emploi du temps"
+            git push
+          fi
