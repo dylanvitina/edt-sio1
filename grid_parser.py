@@ -1,23 +1,22 @@
 """
-grid_parser.py – transforme l'image PNG d'une semaine PRONOTE Campus en liste de cours.
+grid_parser.py – lit l'image PNG d'une semaine PRONOTE Campus (Pôle Alternance Formation).
 
-Sur https://edt.groupemontroland.fr/<année>/diplomes.htm la grille de l'emploi du temps n'est
-PAS du HTML : c'est une balise <img> (ex. « D0000000063S0000000004000_4-Po.png »).
-Il n'y a donc aucun texte à lire dans le DOM ; on analyse l'image :
+La grille publiée sur https://edt.groupemontroland.fr/<année>/diplomes.htm est une IMAGE :
+  * en-tête : « lundi 07/12 », « mardi 08/12 »… (une colonne par jour, du lundi au vendredi) ;
+  * lignes  : 11 créneaux de hauteur égale, de 8h00 à 19h05 (la hauteur n'est PAS proportionnelle
+              à l'heure : les pauses sont absorbées dans les créneaux) ;
+  * cours   : rectangles colorés contenant « titre / professeur / [groupe] / salle » ;
+              l'heure de début est écrite dans une petite étiquette en haut à gauche du bloc,
+              l'heure de fin en bas à gauche (absente si un autre cours suit immédiatement).
 
-  1. OCR global (Tesseract) -> noms des jours (en-tête) et heures (colonne de gauche)
-     = calibration des axes : position en pixels -> jour / heure ;
-  2. détection des blocs colorés (OpenCV) = un bloc par cours ;
-  3. OCR de chaque bloc -> matière, professeur, salle (heuristiques : voir _classify).
-
-Tout ce qui est « réglable » est regroupé en haut du fichier.
+Méthode : quadrillage (lignes noires) -> colonnes/créneaux ; blocs colorés -> cours ;
+étiquettes d'heure (OCR) avec le tableau des créneaux en secours ; OCR du texte de chaque bloc.
+Tout ce qui est réglable est regroupé juste en dessous.
 """
 from __future__ import annotations
 
-import difflib
 import logging
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, time, timedelta
 from functools import lru_cache
@@ -30,29 +29,44 @@ import pytesseract
 log = logging.getLogger("grid_parser")
 
 # ----------------------------------------------------------------------------- réglages
-OCR_SCALE = 2             # agrandissement avant l'OCR global
-BLOCK_OCR_SCALE = 3       # agrandissement avant l'OCR d'un bloc
+# Créneaux officiels de l'établissement, du haut vers le bas de la grille (11 lignes de même
+# hauteur). Les pauses (9h50-10h10 et 15h05-15h25) ne sont pas des lignes : elles sont absorbées
+# par le créneau voisin ; le repas (12h00-13h15) est la ligne vide du milieu.
+# Un cours peut couvrir plusieurs créneaux (ex. 08:00 -> 12:00) : son début et sa fin sont
+# toujours alignés sur ces bornes officielles.
+# ATTENTION : les 2 dernières lignes (17h15 -> 18h10 -> 19h05) sont déduites de la grille
+# (l'axe affiche 19h05) ; elles ne figurent pas dans la liste officielle fournie.
+SLOTS = [
+    ("08:00", "08:55"), ("08:55", "09:50"), ("10:10", "11:05"), ("11:05", "12:00"),
+    ("12:00", "13:15"),                                   # repas
+    ("13:15", "14:10"), ("14:10", "15:05"), ("15:25", "16:20"), ("16:20", "17:15"),
+    ("17:15", "18:10"), ("18:10", "19:05"),
+]
+SNAP_TOLERANCE_MIN = 5    # une étiquette lue à moins de 5 min d'une borne officielle est « aimantée »
+                          # dessus (corrige une faute de lecture type 8h56) ; au-delà, elle est
+                          # conservée telle quelle (horaire exceptionnel réel)
 SAT_MIN = 10              # saturation mini (0-255) d'un pixel « coloré » = fond d'un cours
-MIN_BLOCK_W = 30          # taille mini d'un bloc de cours (pixels)
-MIN_BLOCK_H = 18
-SNAP_MINUTES = 5          # arrondi des heures déduites de la géométrie
-HOUR_LABEL_OFFSET_MIN = 0 # à ajuster si toutes les heures sont décalées (ex. 30 si les
-                          # libellés d'heure sont écrits au milieu de la ligne et non sur le trait)
-MIN_HOUR, MAX_HOUR = 6, 22
+MIN_BLOCK_W, MIN_BLOCK_H = 40, 30
+LABEL_W, LABEL_H = 38, 17 # taille de la zone des étiquettes d'heure (coin gauche des blocs)
+LABEL_TOLERANCE_MIN = 30  # une étiquette lue à plus de 30 min du créneau attendu est ignorée
+TEXT_SCALE = 4            # agrandissement avant l'OCR du texte d'un bloc
+LABEL_SCALE = 6           # agrandissement avant l'OCR d'une étiquette d'heure
+# Corrections des confusions classiques de l'OCR (regex, remplacement). À compléter au besoin
+# en regardant les lignes « OCR : [...] » du journal.
+OCR_FIXES = [
+    (r"\bCE\s+JM\b", "CEJM"),
+    (r"S[1Il8]0[1Il]|S[1Il8][O0]1|SIO[Il]", "SIO1"),
+    (r"\bGENTE\s+LET\b", "GENTELET"),
+    (r"\bCAMI?N\b", "CAVIN"),
+]
 
-DAY_NAMES = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+ROOM_RE = re.compile(r"^(?:salle\b.*|[A-Za-z]{1,2}\s?\d{1,3}[A-Za-z]?\b.*)$", re.I)
+ROOM_CODE_RE = re.compile(r"^([A-Za-z]{0,2}\s?\d{1,3}[A-Za-z]?)\b")
+TEACHER_RE = re.compile(r"^[A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ'’\- ]{1,}$")   # NOM en majuscules
 
-HOUR_RE = re.compile(r"^(\d{1,2})[hH:](\d{2})?$")
-TIME_RANGE_RE = re.compile(
-    r"(\d{1,2})\s*[hH:]\s*(\d{2})?\s*(?:[-–—>]|à)\s*(\d{1,2})\s*[hH:]\s*(\d{2})?"
-)
-# Heuristiques de classement des lignes d'un bloc (à ajuster d'après les logs « bloc … »)
-ROOM_RE = re.compile(
-    r"^(?:salle\b.*|sal\.\s*\S+|amphi\b.*|labo\b.*|visio\b.*|distanciel\b.*"
-    r"|[A-Za-z]{1,3}[ .\-]?\d{1,3}[A-Za-z]?)$",
-    re.I,
-)
-TITLES = {"m", "mme", "mlle", "mr", "dr", "pr"}
+
+class ParseError(RuntimeError):
+    """L'image n'a pas pu être interprétée (la semaine est ignorée, l'ancien contenu est gardé)."""
 
 
 @dataclass
@@ -62,18 +76,15 @@ class Course:
     end: time
     subject: str
     teacher: str = ""
-    room: str = ""
+    room: str = ""          # code court (« A13 ») -> LOCATION
+    room_detail: str = ""   # texte complet de la salle (« A13 - 34 places (+ 2 tables doubles) »)
+    extra: str = ""         # groupes / promotions (« FED1 », « <SIO1>SLAM »)
     raw: list[str] = field(default_factory=list)
 
 
-# ----------------------------------------------------------------------------- OCR utilitaires
-def _norm(s: str) -> str:
-    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]", "", s.lower())
-
-
+# ----------------------------------------------------------------------------- OCR
 @lru_cache(maxsize=1)
-def _ocr_lang() -> str:
+def _lang() -> str:
     try:
         langs = set(pytesseract.get_languages(config=""))
     except Exception:  # noqa: BLE001
@@ -84,254 +95,278 @@ def _ocr_lang() -> str:
     return "eng"
 
 
-def _ocr_words(gray: np.ndarray) -> list[dict]:
-    big = cv2.resize(gray, None, fx=OCR_SCALE, fy=OCR_SCALE, interpolation=cv2.INTER_CUBIC)
-    data = pytesseract.image_to_data(
-        big, lang=_ocr_lang(), config="--psm 11", output_type=pytesseract.Output.DICT
-    )
-    words = []
-    for i, txt in enumerate(data["text"]):
-        txt = (txt or "").strip()
-        try:
-            conf = float(data["conf"][i])
-        except (TypeError, ValueError):
-            conf = -1
-        if not txt or conf < 0:
-            continue
-        x, y = data["left"][i] / OCR_SCALE, data["top"][i] / OCR_SCALE
-        w, h = data["width"][i] / OCR_SCALE, data["height"][i] / OCR_SCALE
-        words.append({"text": txt, "conf": conf, "x": x, "y": y, "w": w, "h": h,
-                      "cx": x + w / 2, "cy": y + h / 2})
-    return words
+def _ocr(gray: np.ndarray, scale: int, config: str, lang: str | None = None) -> str:
+    big = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    _, th = cv2.threshold(big, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    if th.mean() < 127:  # texte clair sur fond sombre -> on inverse
+        th = 255 - th
+    th = cv2.copyMakeBorder(th, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+    return pytesseract.image_to_string(th, lang=lang or _lang(), config=config)
 
 
-# ----------------------------------------------------------------------------- calibration
-def _hour_axis(words: list[dict], x_limit: float):
-    """Régression y = p * heures + q à partir des libellés d'heure (« 8h », « 08:00 »...)."""
-    pts = []
-    for w in words:
-        if w["cx"] > x_limit:
-            continue
-        m = HOUR_RE.match(w["text"].replace(" ", ""))
-        if not m:
-            continue
-        hours = int(m.group(1)) + (int(m.group(2)) / 60 if m.group(2) else 0)
-        if MIN_HOUR <= hours <= MAX_HOUR:
-            pts.append((w["cy"], hours, w))
-    if len({round(h, 2) for _, h, _ in pts}) < 2:
-        return None
-    ys = np.array([p[0] for p in pts])
-    hs = np.array([p[1] for p in pts])
-    p, q = np.polyfit(hs, ys, 1)
-    if len(pts) >= 3:  # retire les valeurs aberrantes puis recalcule
-        keep = np.abs(ys - (p * hs + q)) < 0.25 * abs(p)
-        if keep.sum() >= 2 and len(set(hs[keep])) >= 2:
-            p, q = np.polyfit(hs[keep], ys[keep], 1)
-            pts = [pt for pt, k in zip(pts, keep) if k]
-    if p <= 0:
-        return None
-    return float(p), float(q), pts
+# ----------------------------------------------------------------------------- géométrie
+def _groups(values: np.ndarray) -> list[int]:
+    """Regroupe des indices consécutifs et renvoie le centre de chaque groupe."""
+    out: list[list[int]] = []
+    for v in values:
+        if out and v - out[-1][-1] <= 1:
+            out[-1].append(int(v))
+        else:
+            out.append([int(v)])
+    return [int(round((g[0] + g[-1]) / 2)) for g in out]
 
 
-def _day_axis(words: list[dict], img_w: int, img_h: int, label_right: float):
-    """Centre de la colonne du jour i : a * i + b."""
-    found: dict[int, list[dict]] = {}
-    for w in words:
-        if w["cy"] > img_h * 0.30:
-            continue
-        n = _norm(w["text"])
-        if len(n) < 4:
-            continue
-        best, ratio = None, 0.0
-        for i, name in enumerate(DAY_NAMES):
-            r = difflib.SequenceMatcher(None, n[: len(name)], name).ratio()
-            if r > ratio:
-                best, ratio = i, r
-        if best is not None and ratio >= 0.75:
-            found.setdefault(best, []).append(w)
+def _grid_geometry(gray: np.ndarray):
+    """Renvoie (header_top, grid_top, grid_bottom, bornes x des colonnes).
 
-    header_bottom = max((w["y"] + w["h"] for ws in found.values() for w in ws), default=0.0)
-    if len(found) >= 2:
-        idx = np.array(sorted(found))
-        cx = np.array([np.mean([w["cx"] for w in found[i]]) for i in idx])
-        a, b = np.polyfit(idx, cx, 1)
-        if a > 20:
-            return float(a), float(b), sorted(found), header_bottom
-    # repli : 6 colonnes égales entre la colonne des heures et le bord droit
-    log.warning("Noms de jours non reconnus (%d trouvés) : repli sur 6 colonnes égales.", len(found))
-    left = label_right if label_right > 0 else img_w * 0.08
-    a = (img_w - left) / 6
-    return float(a), float(left + a / 2), [], header_bottom
+    Les traits du quadrillage sont interrompus par les blocs et les étiquettes : on compte donc les
+    pixels sombres par ligne / par colonne au lieu de chercher des traits continus."""
+    H, W = gray.shape
+    dark = gray < 90
+    rows = np.where(dark.sum(axis=1) >= 0.5 * W)[0]
+    ys = _groups(rows)
+    if len(ys) < 3:
+        raise ParseError(f"Quadrillage introuvable (lignes y={ys}).")
+    header_top, grid_top, grid_bottom = ys[0], ys[1], ys[-1]
+    band = dark[header_top : grid_bottom + 1]
+    xs = _groups(np.where(band.sum(axis=0) >= 0.6 * band.shape[0])[0])
+
+    # colonnes : lignes verticales régulièrement espacées (l'axe des heures, à gauche, est écarté)
+    gaps = np.diff(xs)
+    wide = gaps[gaps > 100]
+    if len(wide) == 0:
+        raise ParseError(f"Colonnes introuvables (x={xs}).")
+    colw = float(np.median(wide))
+    bounds = [xs[-1]]
+    for x in reversed(xs[:-1]):
+        if abs((bounds[0] - x) - colw) <= 0.15 * colw:
+            bounds.insert(0, x)
+    # au cas où la bordure gauche de la 1re colonne n'aurait pas été détectée
+    left = int(round(bounds[0] - colw))
+    if left > 60 and all(abs(left - x) > 8 for x in xs):
+        bounds.insert(0, left)
+    if len(bounds) < 2:
+        raise ParseError(f"Colonnes introuvables (x={xs}).")
+    return header_top, grid_top, grid_bottom, bounds
 
 
-# ----------------------------------------------------------------------------- blocs de cours
-def _find_blocks(img: np.ndarray, grid_left: float, grid_top: float) -> list[tuple[int, int, int, int]]:
+def _read_dates(gray, header_top, grid_top, bounds, monday: date) -> list[date]:
+    """Date de chaque colonne : lue dans l'en-tête (« lundi 07/12 »), sinon lundi + rang."""
+    dates = []
+    for i in range(len(bounds) - 1):
+        guess = monday + timedelta(days=i)
+        cell = gray[header_top + 2 : grid_top - 1, bounds[i] + 2 : bounds[i + 1] - 1]
+        found = None
+        if cell.size:
+            txt = _ocr(cell, 4, "--psm 7")
+            m = re.search(r"(\d{1,2})\s*/\s*(\d{1,2})", txt)
+            if m:
+                cands = []
+                for y in (monday.year - 1, monday.year, monday.year + 1):
+                    try:
+                        cands.append(date(y, int(m.group(2)), int(m.group(1))))
+                    except ValueError:
+                        pass
+                if cands:
+                    found = min(cands, key=lambda d: abs((d - guess).days))
+        if found is None or abs((found - guess).days) > 3:
+            if found is not None:
+                log.warning("Date d'en-tête incohérente (%s) : on utilise %s", found, guess)
+            found = guess
+        dates.append(found)
+    return dates
+
+
+# ----------------------------------------------------------------------------- blocs et heures
+def _find_blocks(img, grid_top, grid_bottom, x_left, x_right):
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-    mask = (hsv[..., 1] >= SAT_MIN).astype(np.uint8) * 255
-    mask[: int(grid_top), :] = 0
-    mask[:, : int(grid_left)] = 0
-    # 1) bouche les « trous » laissés par le texte, 2) supprime les traits fins (quadrillage)
-    k = np.ones((5, 5), np.uint8)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, k)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, k)
-    n, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=4)
-    img_area = img.shape[0] * img.shape[1]
+    b, g, r = img[..., 0].astype(int), img[..., 1].astype(int), img[..., 2].astype(int)
+    magenta = (r > 200) & (b > 200) & (g < 120)               # trait rose horizontal de la grille
+    mask = ((hsv[..., 1] >= SAT_MIN) & ~magenta).astype(np.uint8) * 255
+    out = np.zeros_like(mask)
+    out[grid_top + 1 : grid_bottom, x_left + 1 : x_right] = mask[grid_top + 1 : grid_bottom, x_left + 1 : x_right]
+    colored_ratio = float((out > 0).mean())
+    # les contours noirs d'1 px séparent les blocs voisins : pas de fermeture morphologique
+    n, _, stats, _ = cv2.connectedComponentsWithStats(out, connectivity=4)
     blocks = []
     for i in range(1, n):
         x, y, w, h, area = (int(v) for v in stats[i])
-        if w < MIN_BLOCK_W or h < MIN_BLOCK_H:
-            continue
-        if area < 0.5 * w * h or area > 0.6 * img_area:
+        if w < MIN_BLOCK_W or h < MIN_BLOCK_H or area < 0.5 * w * h:
             continue
         blocks.append((x, y, w, h))
-    return blocks
+    return blocks, colored_ratio
 
 
-def _ocr_block(img: np.ndarray, rect: tuple[int, int, int, int]) -> list[str]:
+def _hhmm(s: str) -> int:
+    return int(s[:2]) * 60 + int(s[3:5])
+
+
+def _to_time(minutes: int) -> time:
+    return time(minutes // 60, minutes % 60)
+
+
+def _has_label(gray: np.ndarray, x: int, y: int) -> bool:
+    """Une étiquette d'heure est un petit cadre BLANC posé sur le fond coloré du bloc."""
+    zone = gray[max(y, 0) : y + LABEL_H, max(x, 0) : x + LABEL_W]
+    return zone.size > 0 and float((zone >= 245).mean()) > 0.25
+
+
+def _read_label(gray: np.ndarray, x: int, y: int) -> int | None:
+    """Lit une étiquette d'heure (« 8h55 ») dans la zone (x, y, LABEL_W, LABEL_H) ; minutes ou None."""
+    if not _has_label(gray, x, y):
+        return None
+    zone = gray[max(y, 0) : y + LABEL_H, max(x, 0) : x + LABEL_W]
+    txt = _ocr(zone, LABEL_SCALE, "--psm 7 -c tessedit_char_whitelist=0123456789hH:", lang="eng")
+    m = re.search(r"(\d{1,2})\s*[hH:]\s*(\d{2})", txt)
+    if not m:
+        return None
+    h, mi = int(m.group(1)), int(m.group(2))
+    return h * 60 + mi if h < 24 and mi < 60 else None
+
+
+def _snap(value: int, candidates: list[int]) -> int:
+    """Aimante `value` sur la borne officielle la plus proche (si elle est à moins de SNAP_TOLERANCE_MIN)."""
+    nearest = min(candidates, key=lambda c: abs(c - value))
+    return nearest if abs(nearest - value) <= SNAP_TOLERANCE_MIN else value
+
+
+def _block_times(gray, rect, grid_top, row_h, n_rows):
+    """Début et fin d'un bloc, en minutes.
+
+    1. La position du bloc donne les créneaux couverts -> bornes officielles (SLOTS).
+    2. Si l'étiquette d'heure du coin (haut = début, bas = fin) est lisible et plausible, elle
+       remplace la borne du créneau ; elle est aimantée sur la borne officielle la plus proche."""
     x, y, w, h = rect
-    pad = 2
-    crop = img[y + pad : y + h - pad, x + pad : x + w - pad]
-    if crop.size == 0:
-        return []
+    r_top = int(round((y - 1 - grid_top) / row_h))
+    r_bot = int(round((y + h + 1 - grid_top) / row_h))
+    r_top = min(max(r_top, 0), n_rows - 1)
+    r_bot = min(max(r_bot, r_top + 1), n_rows)
+    model_start = _hhmm(SLOTS[r_top][0])
+    model_end = _hhmm(SLOTS[r_bot - 1][1])
+    official_starts = sorted({_hhmm(a) for a, _ in SLOTS})
+    official_ends = sorted({_hhmm(b) for _, b in SLOTS})
+
+    start, end = model_start, model_end
+    lab_s = _read_label(gray, x - 1, y - 1)
+    if lab_s is not None and abs(lab_s - model_start) <= LABEL_TOLERANCE_MIN:
+        start = _snap(lab_s, official_starts)
+        if start != model_start:
+            log.info("début : étiquette %s ≠ créneau %s -> %s retenu",
+                     _to_time(lab_s), _to_time(model_start), _to_time(start))
+    lab_e = _read_label(gray, x - 1, y + h - LABEL_H + 1)
+    if lab_e is not None and abs(lab_e - model_end) <= LABEL_TOLERANCE_MIN:
+        end = _snap(lab_e, official_ends)
+        if end != model_end:
+            log.info("fin : étiquette %s ≠ créneau %s -> %s retenu",
+                     _to_time(lab_e), _to_time(model_end), _to_time(end))
+    return start, end
+
+
+# ----------------------------------------------------------------------------- texte d'un bloc
+def _block_lines(img: np.ndarray, rect, gray_full: np.ndarray | None = None) -> list[str]:
+    x, y, w, h = rect
+    crop = img[y : y + h, x : x + w].copy()
+    g_full = gray_full if gray_full is not None else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    fill = np.median(crop.reshape(-1, 3), axis=0).astype(np.uint8)
+    # on efface les étiquettes d'heure, mais seulement là où il y en a vraiment un
+    if _has_label(g_full, x - 1, y - 1):
+        crop[0:LABEL_H, 0:LABEL_W] = fill
+    if _has_label(g_full, x - 1, y + h - LABEL_H + 1):
+        crop[h - LABEL_H : h, 0:LABEL_W] = fill
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    gray = cv2.resize(gray, None, fx=BLOCK_OCR_SCALE, fy=BLOCK_OCR_SCALE, interpolation=cv2.INTER_CUBIC)
-    _, th = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    if th.mean() < 127:  # fond sombre / texte clair -> on inverse
-        th = 255 - th
+    fill_gray = float(np.median(gray))
+    if fill_gray < 110:                       # fond sombre / texte clair -> on inverse
+        gray, fill_gray = 255 - gray, 255 - fill_gray
+    big = cv2.resize(gray, None, fx=TEXT_SCALE, fy=TEXT_SCALE, interpolation=cv2.INTER_LANCZOS4)
+    big = cv2.addWeighted(big, 1.8, cv2.GaussianBlur(big, (0, 0), 2), -0.8, 0)   # netteté
+    _, th = cv2.threshold(big, 0.7 * fill_gray, 255, cv2.THRESH_BINARY)          # texte sombre
     th = cv2.copyMakeBorder(th, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
-    txt = pytesseract.image_to_string(th, lang=_ocr_lang(), config="--psm 6")
+    txt = pytesseract.image_to_string(th, lang=_lang(), config="--psm 6")
     lines = []
     for ln in txt.splitlines():
         ln = ln.strip(" |_—\t")
+        for pattern, repl in OCR_FIXES:
+            ln = re.sub(pattern, repl, ln)
         if len(ln) >= 2 and re.search(r"[A-Za-zÀ-ÿ0-9]", ln):
             lines.append(ln)
     return lines
 
 
-def _looks_like_name(line: str) -> bool:
-    if re.search(r"\d", line) or len(line) > 40:
-        return False
-    tokens = re.findall(r"[A-Za-zÀ-ÿ'’\-]+\.?", line)
-    if not 1 <= len(tokens) <= 4:
-        return False
-    has_upper = any(t.rstrip(".").isupper() and len(t.rstrip(".")) >= 2 for t in tokens)
-    has_title = any(t.rstrip(".").lower() in TITLES for t in tokens)
-    return has_upper or has_title
-
-
-def _classify(lines: list[str]) -> tuple[str, str, str]:
-    """Hypothèse : 1re ligne = matière ; puis professeur ; salle en dernier."""
+def _classify(lines: list[str]) -> tuple[str, str, str, str, str]:
+    """(titre, professeur(s), salle courte, salle détaillée, groupes) d'après l'ordre des lignes :
+    titre (gras) / professeur(s) EN MAJUSCULES / groupes éventuels / salle (italique, en dernier)."""
     lines = list(lines)
-    room = teacher = ""
-    for i in range(len(lines) - 1, 0, -1):
-        if ROOM_RE.match(lines[i]):
-            room = lines.pop(i)
-            break
-    for i in range(len(lines) - 1, 0, -1):
-        if _looks_like_name(lines[i]):
-            teacher = lines.pop(i)
-            break
-    return " ".join(lines).strip(), teacher, room
-
-
-def _minutes_to_time(m: int) -> time | None:
-    if not (MIN_HOUR * 60 <= m <= (MAX_HOUR + 1) * 60):
-        return None
-    return time(min(m, 1439) // 60, min(m, 1439) % 60)
-
-
-def _snap(minutes: float) -> int:
-    return int(round(minutes / SNAP_MINUTES) * SNAP_MINUTES)
+    title = [lines.pop(0)] if lines else []
+    room_detail = ""
+    if lines and ROOM_RE.match(lines[-1]) and not TEACHER_RE.match(lines[-1]):
+        room_detail = lines.pop()
+    teachers, extras = [], []
+    for ln in lines:
+        if not teachers and not extras and not TEACHER_RE.match(ln):
+            title.append(ln)                       # suite d'un titre long sur 2 lignes
+        elif TEACHER_RE.match(ln) and not extras:
+            teachers.append(ln)
+        else:
+            extras.append(ln)
+    m = ROOM_CODE_RE.match(room_detail)
+    room = m.group(1).replace(" ", "") if m else room_detail
+    return " ".join(title).strip(), " / ".join(teachers), room, room_detail, " ; ".join(extras)
 
 
 # ----------------------------------------------------------------------------- point d'entrée
 def parse_week(png: bytes, monday: date, debug_path: str | Path | None = None) -> list[Course]:
-    """Analyse l'image d'une semaine ; `monday` = date du lundi de cette semaine."""
+    """Analyse l'image d'une semaine. Renvoie [] si la grille est valide mais vide (semaine sans
+    cours, par ex. en entreprise) ; lève ParseError si l'image n'a pas pu être interprétée."""
     img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
-        raise ValueError("Image illisible (ce n'est pas un PNG valide).")
+        raise ParseError("Image illisible (ce n'est pas un PNG valide).")
     H, W = img.shape[:2]
-    log.info("Image %dx%d px", W, H)
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
-    words = _ocr_words(gray)
-    log.debug("Mots OCR : %s", [w["text"] for w in words][:80])
+    header_top, grid_top, grid_bottom, bounds = _grid_geometry(gray)
+    n_rows = len(SLOTS)
+    row_h = (grid_bottom - grid_top) / n_rows
+    dates = _read_dates(gray, header_top, grid_top, bounds, monday)
+    log.info("Image %dx%d | colonnes : %s | créneaux de %.1f px",
+             W, H, [d.strftime("%d/%m") for d in dates], row_h)
 
-    # axe des heures (colonne de gauche, ~20 % de la largeur) puis axe des jours
-    hour = _hour_axis(words, x_limit=W * 0.20)
-    label_right = max((w["x"] + w["w"] for _, _, w in hour[2]), default=0.0) if hour else 0.0
-    a, b, days_found, header_bottom = _day_axis(words, W, H, label_right)
-    log.info("Jours reconnus : %s | largeur de colonne ≈ %.0f px",
-             [DAY_NAMES[i] for i in days_found] or "aucun", a)
+    blocks, colored_ratio = _find_blocks(img, grid_top, grid_bottom, bounds[0], bounds[-1])
+    log.info("%d bloc(s) de cours détecté(s)", len(blocks))
+    if not blocks and colored_ratio > 0.005:
+        raise ParseError(f"Zones colorées ({colored_ratio:.1%}) mais aucun bloc reconnu.")
 
     courses: list[Course] = []
-    if hour is None:
-        log.error("Libellés d'heure non reconnus : calibration verticale impossible. "
-                  "Mots lus (20 premiers) : %s", [w["text"] for w in words][:20])
-    p, q = (hour[0], hour[1]) if hour else (None, None)
-
-    grid_left = max(0.0, b - a / 2 - 2)  # bord gauche de la colonne du lundi
-    blocks = _find_blocks(img, grid_left=grid_left, grid_top=header_bottom + 2)
-    log.info("%d bloc(s) coloré(s) détecté(s)", len(blocks))
-
-    n_cols = len(DAY_NAMES)
-    centers = [a * i + b for i in range(n_cols)]
     annotated = img.copy() if debug_path else None
-
-    for (x, y, w, h) in sorted(blocks, key=lambda r: (r[0], r[1])):
-        lines = _ocr_block(img, (x, y, w, h))
-        log.info("bloc x=%d y=%d w=%d h=%d -> %s", x, y, w, h, lines)
-        if not lines:
+    for rect in sorted(blocks, key=lambda r: (r[0], r[1])):
+        x, y, w, h = rect
+        cx = x + w / 2
+        col = next((i for i in range(len(bounds) - 1) if bounds[i] <= cx < bounds[i + 1]), None)
+        if col is None:
             continue
-
-        # jours couverts par le bloc (1 en général ; plusieurs si le bloc est très large)
-        covered = [i for i, c in enumerate(centers[:6]) if x <= c <= x + w]
-        if not covered:
-            covered = [int(np.argmin([abs((x + w / 2) - c) for c in centers[:6]]))]
-
-        # heures : d'abord dans le texte du bloc (« 08:00 - 12:00 »), sinon géométrie
-        start = end = None
-        text_lines = []
-        for ln in lines:
-            m = TIME_RANGE_RE.search(ln)
-            if m and start is None:
-                s = _minutes_to_time(int(m.group(1)) * 60 + int(m.group(2) or 0))
-                e = _minutes_to_time(int(m.group(3)) * 60 + int(m.group(4) or 0))
-                if s and e and s < e:
-                    start, end = s, e
-                    continue
-            text_lines.append(ln)
-        if start is None and p is not None:
-            s_min = _snap(((y - q) / p) * 60 - HOUR_LABEL_OFFSET_MIN)
-            e_min = _snap(((y + h - q) / p) * 60 - HOUR_LABEL_OFFSET_MIN)
-            start, end = _minutes_to_time(s_min), _minutes_to_time(e_min)
-        if not (start and end and start < end):
-            log.warning("bloc ignoré (heures introuvables ou incohérentes) : %s", lines)
+        start, end = _block_times(gray, rect, grid_top, row_h, n_rows)
+        lines = _block_lines(img, rect, gray)
+        title, teacher, room, room_detail, extra = _classify(lines)
+        log.info("%s %s-%s | %s | %s | %s | %s   (OCR : %s)", dates[col].strftime("%a %d/%m"),
+                 _to_time(start).strftime("%H:%M"), _to_time(end).strftime("%H:%M"),
+                 title, teacher, room, extra, lines)
+        if not title or end <= start:
+            log.warning("bloc ignoré (texte ou heures illisibles) : %s", lines)
             continue
-
-        subject, teacher, room = _classify(text_lines)
-        if not subject:
-            subject = text_lines[0] if text_lines else lines[0]
-        for i in covered:
-            courses.append(Course(monday + timedelta(days=i), start, end, subject, teacher, room, lines))
-
+        courses.append(Course(dates[col], _to_time(start), _to_time(end), title, teacher, room,
+                              room_detail, extra, lines))
         if annotated is not None:
             cv2.rectangle(annotated, (x, y), (x + w, y + h), (0, 0, 255), 2)
-            label = f"{start:%H:%M}-{end:%H:%M}"
-            cv2.putText(annotated, label, (x + 3, y + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 255), 1)
+            cv2.putText(annotated, f"{_to_time(start):%H:%M}-{_to_time(end):%H:%M}", (x + 40, y + 12),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
 
     if annotated is not None:
-        for i in range(6):
-            cv2.line(annotated, (int(centers[i]), 0), (int(centers[i]), H), (255, 0, 0), 1)
-        if p is not None:
-            for hh in range(MIN_HOUR, MAX_HOUR + 1):
-                yy = int(p * hh + q)
-                if 0 <= yy < H:
-                    cv2.line(annotated, (0, yy), (int(max(label_right, 40)), yy), (0, 160, 0), 1)
-                    cv2.putText(annotated, f"{hh}h", (2, yy - 2), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 160, 0), 1)
+        for bx in bounds:
+            cv2.line(annotated, (bx, header_top), (bx, grid_bottom), (255, 0, 0), 1)
+        for r in range(n_rows + 1):
+            yy = int(round(grid_top + r * row_h))
+            cv2.line(annotated, (bounds[0], yy), (bounds[-1], yy), (0, 160, 0), 1)
         Path(debug_path).parent.mkdir(parents=True, exist_ok=True)
         cv2.imwrite(str(debug_path), annotated)
 
-    # dédoublonnage + tri stable
-    uniq = {(c.day, c.start, c.end, c.subject, c.teacher, c.room): c for c in courses}
+    uniq = {(c.day, c.start, c.end, c.subject, c.teacher, c.room, c.extra): c for c in courses}
     return sorted(uniq.values(), key=lambda c: (c.day, c.start, c.subject, c.room))

@@ -7,6 +7,7 @@ Fonctionnement (d'après la structure réelle de la page /<année>/diplomes.htm)
   * « Choisir la période »     = <select> natif dans #bandeauPeriode    -> select_option
   * la grille de la semaine    = une IMAGE PNG dans #grille             -> téléchargée puis lue
                                  par grid_parser.py (OpenCV + Tesseract)
+Une semaine sans aucun cours (ex. en entreprise) donne une grille vide : ses anciens cours sont retirés.
 
 Les cours sont conservés dans data/events.json : les semaines passées restent dans edt.ics,
 les semaines re-scrapées remplacent les anciennes (cours déplacés ou supprimés pris en compte).
@@ -28,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 from playwright.sync_api import Page, sync_playwright
 
-from grid_parser import Course, parse_week
+from grid_parser import Course, ParseError, parse_week
 
 # ----------------------------------------------------------------------------- configuration
 BASE_URL = "https://edt.groupemontroland.fr"
@@ -196,9 +197,10 @@ def replace_week(store: dict, week: Week, courses: list[Course], now_iso: str) -
         nth = seen.get(k, 0)
         seen[k] = nth + 1
         rec = {"uid": make_uid(c.day, start, c.subject, nth), "date": c.day.isoformat(),
-               "start": start, "end": end, "subject": c.subject, "teacher": c.teacher, "room": c.room}
+               "start": start, "end": end, "subject": c.subject, "teacher": c.teacher, "room": c.room,
+               "extra": c.extra}
         prev = old_by_uid.get(rec["uid"])
-        same = prev and all(prev.get(f) == rec[f] for f in ("end", "subject", "teacher", "room"))
+        same = prev and all(prev.get(f) == rec[f] for f in ("end", "subject", "teacher", "room", "extra"))
         rec["updated"] = prev["updated"] if same else now_iso      # DTSTAMP stable -> pas de commit inutile
         fresh.append(rec)
     old_ids = {id(e) for e in old}
@@ -245,7 +247,7 @@ def build_ics(events: list[dict]) -> bytes:
     for e in sorted(events, key=lambda e: (e["date"], e["start"], e["subject"], e["uid"])):
         day = e["date"].replace("-", "")
         desc = [f"Professeur : {e['teacher']}" if e["teacher"] else "",
-                f"Salle : {e['room']}" if e["room"] else ""]
+                f"Groupe : {e['extra']}" if e.get("extra") else ""]
         lines += [
             "BEGIN:VEVENT",
             f"UID:{e['uid']}",
@@ -312,13 +314,15 @@ def run(promotion: str, ahead: int, force: bool) -> int:
                         log.info("%s : image inchangée, analyse ignorée", week.label)
                         done += 1
                         continue
-                    courses = parse_week(png, week.start, DEBUG_DIR / f"{week.value}_annotee.png")
-                    if not courses:
-                        log.warning("%s : aucun cours détecté – ancien contenu conservé.", week.label)
+                    try:
+                        courses = parse_week(png, week.start, DEBUG_DIR / f"{week.value}_annotee.png")
+                    except ParseError as exc:
+                        log.error("%s : image non interprétée (%s) – ancien contenu conservé.", week.label, exc)
                         continue
-                    replace_week(store, week, courses, now_iso)
+                    replace_week(store, week, courses, now_iso)   # liste vide = semaine sans cours
                     store["image_hashes"][week.value] = sha
-                    log.info("%s : %d cours", week.label, len(courses))
+                    log.info("%s : %d cours%s", week.label, len(courses),
+                             "" if courses else " (semaine sans cours)")
                     done += 1
                 except Exception as exc:  # noqa: BLE001
                     log.error("%s : échec (%s)", week.label, exc)
