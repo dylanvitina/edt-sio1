@@ -156,25 +156,14 @@
   },
   {
    "date": "2026-12-11",
-   "end": "15:05",
+   "end": "17:15",
    "extra": "",
    "room": "A13",
    "start": "13:15",
    "subject": "Bloc 1",
    "teacher": "BLETRIX",
    "uid": "85a2be268c272d7ab7ff32afbb772b14@edt-sio1",
-   "updated": "20261205T095444Z"
-  },
-  {
-   "date": "2026-12-11",
-   "end": "17:15",
-   "extra": "<SIO1>SLAM",
-   "room": "A13",
-   "start": "15:25",
-   "subject": "Bloc 2",
-   "teacher": "BLETRIX",
-   "uid": "1a9b0e7926b99aed91c4482f78a41148@edt-sio1",
-   "updated": "20261208T205821Z"
+   "updated": "20261209T210341Z"
   },
   {
    "date": "2026-12-14",
@@ -344,9 +333,9 @@
  ],
  "image_hashes": {
   "D0000000063S0000000002000": "9c71c5e2b16f7c8fa774c1df1f771e36c21a60839f631c67f8bb81c370974272",
-  "D0000000063S0000000004000": "5c663b5ef51595ed9f1d5d5d4da4c5763f6bf13e79e306e8378b84a69295ddc7",
-  "D0000000063S0000000008000": "9aa0cf935c547d591e4ae93684665ac800e8c8f509a37a925091a5d2b3c4c48a",
-  "D0000000063S0000000010000": "d08cc93155070055fa047c5ab706cdce5a3e84b9df39a9e90c425f2c1953a9ef"
+  "D0000000063S0000000004000": "184a648797743bf8100db6cae145c2827e3f0b2bb11271ac12d6ab1794ebe7d7",
+  "D0000000063S0000000008000": "7627496325f942d1eb4aa3f8de83bb4df6c55223470991c945794062e7439843",
+  "D0000000063S0000000010000": "dbc898895cd28fb99580e62f33ad0920c1279bf4d54c5df5016751bcec5e567c"
  },
  "version": 1
 }
