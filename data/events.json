@@ -167,17 +167,6 @@
   },
   {
    "date": "2026-12-14",
-   "end": "08:55",
-   "extra": "",
-   "room": "A13",
-   "start": "08:00",
-   "subject": "Pilotage",
-   "teacher": "RAMEL",
-   "uid": "2d1cbfe9c0d1c871b6a1fe72d5440092@edt-sio1",
-   "updated": "20261207T205311Z"
-  },
-  {
-   "date": "2026-12-14",
    "end": "12:00",
    "extra": "",
    "room": "A13",
@@ -245,13 +234,13 @@
   {
    "date": "2026-12-16",
    "end": "12:00",
-   "extra": "",
-   "room": "A13",
-   "start": "10:10",
-   "subject": "CEJM",
-   "teacher": "BONNET",
-   "uid": "68a0e6d309cf95ee1d9ff2ea738f9831@edt-sio1",
-   "updated": "20261207T205311Z"
+   "extra": "113 - 34 places (+ 2 isbles doubles)",
+   "room": "",
+   "start": "11:05",
+   "subject": "Pilotage",
+   "teacher": "RAMEL",
+   "uid": "a8fe234d753f627284cf78852aa4bfae@edt-sio1",
+   "updated": "20261210T210733Z"
   },
   {
    "date": "2026-12-16",
@@ -333,9 +322,9 @@
  ],
  "image_hashes": {
   "D0000000063S0000000002000": "9c71c5e2b16f7c8fa774c1df1f771e36c21a60839f631c67f8bb81c370974272",
-  "D0000000063S0000000004000": "184a648797743bf8100db6cae145c2827e3f0b2bb11271ac12d6ab1794ebe7d7",
-  "D0000000063S0000000008000": "7627496325f942d1eb4aa3f8de83bb4df6c55223470991c945794062e7439843",
-  "D0000000063S0000000010000": "dbc898895cd28fb99580e62f33ad0920c1279bf4d54c5df5016751bcec5e567c"
+  "D0000000063S0000000004000": "9a2e5a3a809e97868b8deb24a97cfd76bd1fe0eeeb4d5f5458c0861586ce5265",
+  "D0000000063S0000000008000": "ce1542acc6695a6f1d2d76af4c26993a7d79ee1548c9c2e3604c3b68b9bc656b",
+  "D0000000063S0000000010000": "d08cc93155070055fa047c5ab706cdce5a3e84b9df39a9e90c425f2c1953a9ef"
  },
  "version": 1
 }
