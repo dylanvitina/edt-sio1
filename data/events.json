@@ -233,6 +233,17 @@
   },
   {
    "date": "2026-12-16",
+   "end": "11:05",
+   "extra": "",
+   "room": "A13",
+   "start": "10:10",
+   "subject": "Atelier Remédiation",
+   "teacher": "MOREAUX",
+   "uid": "5b31eac9e850795a772148ebf1cfc920@edt-sio1",
+   "updated": "20261211T210049Z"
+  },
+  {
+   "date": "2026-12-16",
    "end": "12:00",
    "extra": "113 - 34 places (+ 2 isbles doubles)",
    "room": "",
@@ -252,17 +263,6 @@
    "teacher": "BOSSIER",
    "uid": "92746053cf3d64f835d40a578b6c162c@edt-sio1",
    "updated": "20261205T095444Z"
-  },
-  {
-   "date": "2026-12-17",
-   "end": "09:50",
-   "extra": "",
-   "room": "A13",
-   "start": "08:55",
-   "subject": "Atelier Remédiation",
-   "teacher": "MOREAUX",
-   "uid": "10c52345be90817980d20fd4c70fcc08@edt-sio1",
-   "updated": "20261207T205311Z"
   },
   {
    "date": "2026-12-17",
@@ -322,9 +322,9 @@
  ],
  "image_hashes": {
   "D0000000063S0000000002000": "9c71c5e2b16f7c8fa774c1df1f771e36c21a60839f631c67f8bb81c370974272",
-  "D0000000063S0000000004000": "9a2e5a3a809e97868b8deb24a97cfd76bd1fe0eeeb4d5f5458c0861586ce5265",
-  "D0000000063S0000000008000": "ce1542acc6695a6f1d2d76af4c26993a7d79ee1548c9c2e3604c3b68b9bc656b",
-  "D0000000063S0000000010000": "d08cc93155070055fa047c5ab706cdce5a3e84b9df39a9e90c425f2c1953a9ef"
+  "D0000000063S0000000004000": "184a648797743bf8100db6cae145c2827e3f0b2bb11271ac12d6ab1794ebe7d7",
+  "D0000000063S0000000008000": "4229a6c801cd0bd85cab31d031ebebb7bdd92af7a4f01da9b582b7c1ada9da5e",
+  "D0000000063S0000000010000": "dbc898895cd28fb99580e62f33ad0920c1279bf4d54c5df5016751bcec5e567c"
  },
  "version": 1
 }
